@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="et">
+<head>
+<meta charset="UTF-8">
+<title>loputoo</title>
+<style>
+    body {
+        font-family: Arial, sans-serif;
+        margin: 30px;
+    }
+    .container {
+        display: flex;
+        gap: 15px;
+        margin-bottom: 20px;
+    }
+    select, button {
+        padding: 8px;
+        font-size: 16px;
+    }
+    #tulemus {
+        margin-top: 20px;
+        padding: 15px;
+        border: 1px solid #ccc;
+        background: #f9f9f9;
+        width: fit-content;
+    }
+</style>
+</head>
+<body>
+
+<h2>Otsing</h2>
+
+<div class="container">
+    <select id="teenusepakkuja" onchange="uuendaAndmeteenuseid()">
+        <option value="" disabled selected hidden>Vali teenusepakkuja…</option>
+        <option value="">(Ei vali teenusepakkujat)</option>
+        <option value="nimi">Nimi</option>
+        <option value="aadress">Aadress</option>
+        <option value="isikukood">Isikukood</option>
+    </select>
+
+    <select id="andmeteenus">
+        <option value="" disabled selected hidden>Vali andmeteenus…</option>
+    </select>
+
+    <button onclick="otsi()">Otsi</button>
+</div>
+
+<div id="tulemus"></div>
+
+<script>
+    const KÕIK = ["nimi", "aadress", "isikukood", "maja", "korter", "uks", "aken", "lilled", "muld"];
+
+    const FILTRID = {
+        nimi: ["nimi", "aadress", "isikukood"],
+        aadress: ["maja", "korter", "uks", "aken"],
+        isikukood: ["lilled", "muld"]
+    };
+
+    const SELGITUSED = {
+        nimi: "Nimi – inimesele sünnist antud nimi",
+        aadress: "Aadress – inimese elukoht",
+        isikukood: "Isikukood – 11-kohaline identifikaator",
+        maja: "Maja – hoone",
+        korter: "Korter – eluruum majas",
+        uks: "Uks – sissepääsu element",
+        aken: "Aken – valgusava",
+        lilled: "Lilled – taimed",
+        muld: "Muld – pinnas"
+    };
+
+    function uuendaAndmeteenuseid() {
+        const teenusepakkuja = document.getElementById("teenusepakkuja").value;
+        const andmeteenus = document.getElementById("andmeteenus");
+
+        andmeteenus.innerHTML = `<option value="" disabled selected hidden>Vali andmeteenus…</option>`;
+
+        let valikud = KÕIK;
+        if (teenusepakkuja && FILTRID[teenusepakkuja]) {
+            valikud = FILTRID[teenusepakkuja];
+        }
+
+        valikud.forEach(v => {
+            andmeteenus.innerHTML += `<option value="${v}">${v}</option>`;
+        });
+    }
+
+    function otsi() {
+        const t1 = document.getElementById("teenusepakkuja").value;
+        const t2 = document.getElementById("andmeteenus").value;
+
+        let html = "";
+
+        if (t1) {
+            html += `<p><b>Teenusepakkuja:</b> ${SELGITUSED[t1] || t1}</p>`;
+        }
+
+        if (t2) {
+            html += `<p><b>Andmeteenus:</b> ${SELGITUSED[t2] || t2}</p>`;
+        }
+
+        if (!t1 && !t2) {
+            html = "<b>Midagi pole valitud.</b>";
+        }
+
+        document.getElementById("tulemus").innerHTML = html;
+    }
+</script>
+
+</body>
+</html>

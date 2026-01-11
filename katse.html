@@ -1,0 +1,261 @@
+<!DOCTYPE html>
+<html lang="et">
+<head>
+<meta charset="UTF-8">
+<title>Andmeteenuste vaade</title>
+
+<style>
+    body {
+        font-family: Arial, sans-serif;
+        margin: 30px;
+    }
+
+    select, button {
+        padding: 8px;
+        font-size: 16px;
+        margin-right: 10px;
+    }
+
+    .box {
+        margin-top: 20px;
+        padding: 15px;
+        border-radius: 6px;
+    }
+
+    .request {
+        border: 2px solid #4a90e2;
+        background: #f2f7ff;
+    }
+
+    .response {
+        border: 2px solid #3c763d;
+        background: #f4fbf5;
+    }
+
+    ul {
+        list-style-type: none;
+        padding-left: 20px;
+    }
+
+    li {
+        margin-bottom: 10px;
+    }
+
+    .key {
+        font-weight: bold;
+    }
+
+    .desc {
+        color: #555;
+        margin-left: 10px;
+        display: block;
+    }
+
+    .regex-toggle {
+    color: #999;
+    cursor: pointer;
+    font-size: 0.9em;
+    }
+
+    .regex {
+        color: #aaa;
+        font-family: monospace;
+        display: none;
+        margin-left: 10px;
+    }
+
+
+
+    .search-box {
+    margin-bottom: 15px;
+    }
+
+    .field-item.highlight {
+        background-color: #fff3cd;
+        border-left: 4px solid #ffc107;
+        transition: background-color 0.3s;
+    }
+
+    .key {
+        font-weight: bold;
+    }
+
+</style>
+</head>
+
+<body>
+
+<h2>Andmeteenuse struktuuri vaade</h2>
+
+<select id="teenus">
+    <option value="" disabled selected hidden>Vali andmeteenus…</option>
+    <option value="Äriregister_erakonnaNimekiri_v1.json">
+        Äriregister – erakonna nimekiri (v1)
+    </option>
+    <option value="Töötamise register_TORIK_v2.json">
+        Töötamise register – TORIK (v2)
+    </option>
+    <option value="Eesti rahvastikuregister_RR462isikuPohiandmed_v1.json">
+        Rahvastikuregister – isiku põhiandmed (v1)
+    </option>
+    <option value="Eesti rahvastikuregister_RR456_v2.json">
+        Rahvastikuregister – RR456 (v2)
+    </option>
+</select>
+
+<button onclick="laeTeenuseSkeem()">Kuva</button>
+
+<div class="search-box">
+    <input
+        type="text"
+        id="searchInput"
+        placeholder="Otsi välja nime (nt aadressMaja)"
+        onkeydown="if(event.key === 'Enter') otsiValja()"
+    />
+    <button onclick="otsiValja()">Otsi</button>
+</div>
+
+
+
+<div id="tulemus"></div>
+
+<script>
+
+async function laeTeenuseSkeem() {
+    const valik = document.getElementById("teenus").value;
+    if (!valik) return;
+
+    try {
+        const response = await fetch(`json/${valik}`);
+        const schema = await response.json();
+        kuvaSkeem(schema);
+    } catch (err) {
+        document.getElementById("tulemus").innerHTML =
+            "<b>Viga JSON faili laadimisel</b>";
+        console.error(err);
+    }
+}
+
+
+function kuvaSkeem(schema) {
+    let html = "<h3>Andmeteenuse kirjeldus</h3>";
+
+    const props = schema.properties || {};
+
+    const request = props.request || props.paring;
+    const response = props.response || props.keha;
+
+    if (request) {
+        html += `
+        <div class="box request">
+            <h4>Päring</h4>
+            ${kuvaObjekt(request)}
+        </div>`;
+    }
+
+    if (response) {
+        html += `
+        <div class="box response">
+            <h4>Vastus</h4>
+            ${kuvaObjekt(response)}
+        </div>`;
+    }
+
+    if (!request && !response) {
+        html += "<b>Struktuuri ei leitud.</b>";
+    }
+
+    document.getElementById("tulemus").innerHTML = html;
+}
+
+function kuvaObjekt(obj) {
+    if (!obj.properties) return "";
+
+    let html = "<ul>";
+
+    for (const key in obj.properties) {
+        const field = obj.properties[key];
+        const desc = field.description || "";
+
+        let mainText = desc;
+        let regex = "";
+
+        if (desc.toLowerCase().includes("regex:")) {
+            const parts = desc.split(/regex:/i);
+            mainText = parts[0].trim();
+
+            regex = parts[1].split("//")[0].trim();
+        }
+
+        const regexId = "r_" + Math.random().toString(36).substring(2, 9);
+
+        const fieldId = "field_" + key;
+
+        html += `<li id="${fieldId}" class="field-item">
+            <span class="key">${key}</span>
+            ${mainText ? `<span class="desc">${piiraTeksti(mainText)}</span>` : ""}
+        `;
+
+        if (regex) {
+            html += `
+                <span class="regex-toggle" onclick="toggleRegex('${regexId}')">
+                    Näita reeglit
+                </span>
+                <div id="${regexId}" class="regex">
+                    Regex: ${regex}
+                </div>
+            `;
+        }
+
+        if (field.properties) {
+            html += kuvaObjekt(field);
+        }
+
+        html += "</li>";
+    }
+
+    html += "</ul>";
+    return html;
+}
+
+function toggleRegex(id) {
+    const el = document.getElementById(id);
+    el.style.display = el.style.display === "none" ? "block" : "none";
+}
+
+
+
+function piiraTeksti(txt, max = 350) {
+    return txt.length > max ? txt.substring(0, max) + "…" : txt;
+}
+
+
+
+
+
+function otsiValja() {
+    const value = document.getElementById("searchInput").value.trim();
+    if (!value) return;
+
+    const el = document.getElementById("field_" + value);
+    if (!el) {
+        alert("Välja ei leitud: " + value);
+        return;
+    }
+
+    el.scrollIntoView({
+        behavior: "smooth",
+        block: "center"
+    });
+
+    el.classList.add("highlight");
+
+    setTimeout(() => {
+        el.classList.remove("highlight");
+    }, 2000);
+}
+
+</script>
+
+</body>
+</html>
